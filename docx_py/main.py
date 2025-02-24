@@ -1,3 +1,4 @@
+import docx
 from docx import Document
 from docx.oxml import OxmlElement
 from docx.oxml.ns import nsdecls, qn
@@ -5,9 +6,11 @@ from docx.shared import Pt, RGBColor
 import zipfile
 import os
 from lxml import etree
+from docx.enum.style import WD_STYLE_TYPE
 
 
-document = Document()
+existing_document = "template.docx"
+document = Document(existing_document)
 
 # HEADING 1
 
@@ -90,6 +93,7 @@ document.add_paragraph(
 )
 
 
+# https://github.com/python-openxml/python-docx/issues/25#issuecomment-400787031
 def list_number(doc, par, prev=None, level=None, num=True):
     """
     Makes a paragraph into a list item with a specific level and
@@ -192,105 +196,103 @@ def list_number(doc, par, prev=None, level=None, num=True):
     par._p.get_or_add_pPr().get_or_add_numPr().get_or_add_ilvl().val = level
 
 
-def apply_list_styles(doc):
+# Add summary list items
+
+p1 = document.add_paragraph("Information and referral.", style="List Bullet")
+p2 = document.add_paragraph("Independent living skills training.", style="List Bullet")
+p3 = document.add_paragraph("Peer counseling.", style="List Bullet")
+p4 = document.add_paragraph("Individual and systems advocacy.", style="List Bullet")
+p5 = document.add_paragraph("Services that:", style="List Bullet")
+
+list_number(doc=document, par=p1, prev=None, level=0, num=False)
+list_number(doc=document, par=p2, prev=p1, level=0, num=False)
+list_number(doc=document, par=p3, prev=p2, level=0, num=False)
+list_number(doc=document, par=p4, prev=p3, level=0, num=False)
+list_number(doc=document, par=p5, prev=p4, level=0, num=False)
+
+p6 = document.add_paragraph(
+    "Help people transition from nursing homes and other facilities to the community.",
+    style="List Bullet 2",
+)
+p7 = document.add_paragraph(
+    "Assist those at risk of entering facilities.", style="List Bullet 2"
+)
+p8 = document.add_paragraph(
+    "Help youth transition to postsecondary life.", style="List Bullet 2"
+)
+
+list_number(doc=document, par=p6, prev=p5, level=1, num=False)
+list_number(doc=document, par=p7, prev=p6, level=1, num=False)
+list_number(doc=document, par=p8, prev=p7, level=1, num=False)
+
+## Contacts and Support
+
+
+def add_hyperlink(paragraph, url, text):
     """
-    Applies custom styles to List Bullet, List Bullet 2, and List Bullet 3.
+    A function that places a hyperlink within a paragraph object.
+
+    :param paragraph: The paragraph we are adding the hyperlink to.
+    :param url: A string containing the required url
+    :param text: The text displayed for the url
+    :return: The hyperlink object
     """
 
-    # List of styles we want to modify
-    list_styles = ["List Bullet", "List Bullet 2", "List Bullet 3"]
+    # This gets access to the document.xml.rels file and gets a new relation id value
+    part = paragraph.part
+    r_id = part.relate_to(
+        url, docx.opc.constants.RELATIONSHIP_TYPE.HYPERLINK, is_external=True
+    )
 
-    # Indentation levels (in inches)
-    indent_levels = [0.25, 0.5, 0.75]  # Adjust indentation per level
+    # Create the w:hyperlink tag and add needed values
+    hyperlink = docx.oxml.shared.OxmlElement("w:hyperlink")
+    hyperlink.set(
+        docx.oxml.shared.qn("r:id"),
+        r_id,
+    )
 
-    for i, style_name in enumerate(list_styles):
-        try:
-            style = doc.styles[style_name]
-            print(f"✅ Modifying {style_name}...")
+    # Create a w:r element
+    new_run = docx.oxml.shared.OxmlElement("w:r")
 
-            # Modify font properties
-            font = style.font
-            font.name = "Calibri"  # Change font to preferred type
-            font.size = Pt(11)  # Match Word's default list font size
-            font.color.rgb = RGBColor(0, 0, 0)  # Black text
-            font.bold = False
+    # Create a new w:rPr element
+    rPr = docx.oxml.shared.OxmlElement("w:rPr")
 
-            # Modify paragraph properties (indentation, spacing)
-            paragraph_format = style.paragraph_format
-            paragraph_format.left_indent = Pt(
-                indent_levels[i] * 72
-            )  # Convert inches to pt
-            paragraph_format.first_line_indent = Pt(-18)  # Hanging indent
-            paragraph_format.space_before = Pt(6)
-            paragraph_format.space_after = Pt(6)
+    # Join all the xml elements together add add the required text to the w:r element
+    new_run.append(rPr)
+    new_run.text = text
+    hyperlink.append(new_run)
 
-            # Fix XML-based font theme issue (sometimes needed)
-            rFonts = style.element.rPr.rFonts
-            rFonts.set(qn("w:asciiTheme"), "Calibri")
+    paragraph._p.append(hyperlink)
 
-        except KeyError:
-            print(f"⚠️ Style '{style_name}' not found in the document.")
-
-    print("🎯 List styles updated successfully.")
+    return hyperlink
 
 
-apply_list_styles(document)
-
-# Add unordered list items
-p1 = document.add_paragraph("First-level bullet", style="List Paragraph")
-p2 = document.add_paragraph("Second-level bullet", style="List Paragraph")
-p3 = document.add_paragraph("Third-level bullet", style="List Paragraph")
-p4 = document.add_paragraph("First-level bullet (again)", style="List Paragraph")
-
-list_number(doc=document, par=p1, prev=None, level=0, num=True)
-list_number(doc=document, par=p2, prev=p1, level=1, num=True)
-list_number(doc=document, par=p3, prev=p2, level=2, num=True)
-list_number(doc=document, par=p4, prev=p3, level=0, num=True)
+style_name = "CustomBoldStyle"
+char_style = document.styles.add_style(style_name, WD_STYLE_TYPE.CHARACTER)
+char_style.font.name = "Arial"
+char_style.font.size = Pt(14)
+char_style.font.bold = True
+char_style.font.color.rgb = RGBColor(255, 0, 0)  # Red text
+char_style.quick_style = True  # Make it appear in UI
 
 
-# add_list_item("Information and referral.", level=0, num_id=8)  # Solid disc (●)
-# add_list_item("Independent living skills training.", level=0, num_id=8)
-# add_list_item("Peer counseling.", level=0, num_id=8)
-# add_list_item("Individual and systems advocacy.", level=0, num_id=8)
-# add_list_item("Services that.", level=0, num_id=8)
+p = document.add_paragraph("Hello! ")
+run = p.add_run("Have questions?")
+run.style = char_style  # Apply the custom character style
 
-# add_list_item(
-#     "Help people transition from nursing homes and other facilities to the community.",
-#     level=1,
-#     num_id=10,
-# )  # Hollow circle (○)
-# add_list_item("Assist those at risk of entering facilities.", level=1, num_id=10)
-# add_list_item("Help youth transition to postsecondary life.", level=1, num_id=10)
+p = document.add_paragraph("See ")
+add_hyperlink(p, "http://www.google.com", "Contacts & Support")
+p.add_run("!!")
 
-# document.add_paragraph("Information and referral.", style="List Bullet")
-# document.add_paragraph("Independent living skills training.", style="List Bullet")
-# document.add_paragraph("Peer counseling.", style="List Bullet")
-# document.add_paragraph("Individual and systems advocacy.", style="List Bullet")
-# document.add_paragraph("Services that:", style="List Bullet")
-# document.add_paragraph(
-#     "Help people transition from nursing homes and other facilities to the community.",
-#     style="List Bullet 2",
-# )
-# document.add_paragraph(
-#     "Assist those at risk of entering facilities.", style="List Bullet 2"
-# )
-# document.add_paragraph(
-#     "Help youth transition to postsecondary life.", style="List Bullet 2"
-# )
-
-# document.add_paragraph("11 item in unordered list", style="ListBullet")
-# document.add_paragraph("22 item in unordered list", style="ListBullet2")
-# document.add_paragraph("33 item in unordered list", style="ListBullet3")
 
 # p.add_run("bold").bold = True
 # p.add_run(" and some ")
 # p.add_run("italic.").italic = True
 
 document.add_heading("Heading, level 1", level=1)
-document.add_paragraph("Intense quote", style="Intense Quote")
 
 document.add_paragraph("first item in unordered list", style="List Bullet")
-document.add_paragraph("first item in ordered list", style="List Number")
+# document.add_paragraph("first item in ordered list", style="List Number")
 
 records = (
     (3, "101", "Spam"),
@@ -312,107 +314,3 @@ for qty, id, desc in records:
 document.add_page_break()
 
 document.save("demo.docx")
-
-
-def extract_abstract_num_definitions(docx_path):
-    """Extracts all <w:abstractNum> definitions from a Word document's numbering.xml."""
-    with zipfile.ZipFile(docx_path, "r") as docx:
-        # Extract numbering.xml
-        with docx.open("word/numbering.xml") as numbering_xml:
-            tree = etree.parse(numbering_xml)
-            root = tree.getroot()
-
-            # Find all <w:abstractNum> elements
-            abstract_nums = root.findall(
-                ".//{http://schemas.openxmlformats.org/wordprocessingml/2006/main}abstractNum"
-            )
-
-            # Print or return the extracted abstractNum definitions
-            for abstract_num in abstract_nums:
-                print(etree.tostring(abstract_num, pretty_print=True).decode("utf-8"))
-
-
-# def ensure_bullet_list_in_numbering(docx_path):
-#     """Ensures abstractNumId=9 exists and numId=10 correctly references it inside numbering.xml."""
-
-#     temp_docx_path = docx_path + "_temp.docx"  # Temporary file for safe modification
-
-#     with zipfile.ZipFile(docx_path, "r") as docx:
-#         # Read numbering.xml content
-#         numbering_data = docx.read("word/numbering.xml")
-
-#     # Parse XML and get root
-#     root = etree.fromstring(numbering_data)
-
-#     w_ns = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
-#     ns = {"w": w_ns}
-
-#     # Step 1: Check if abstractNumId=9 exists
-#     abstract_num = root.find('.//w:abstractNum[@w:abstractNumId="9"]', namespaces=ns)
-
-#     if abstract_num is None:
-#         print("⚠️ abstractNumId=9 not found. Creating it manually...")
-
-#         # Create a new <w:abstractNum> with correct bullet formatting
-#         abstract_num = etree.Element(
-#             etree.QName(w_ns, "abstractNum"), {etree.QName(w_ns, "abstractNumId"): "9"}
-#         )
-
-#         # Define three levels of bullets
-#         for level, bullet in [(0, "o"), (1, "o"), (2, "")]:
-#             lvl = etree.SubElement(
-#                 abstract_num,
-#                 etree.QName(w_ns, "lvl"),
-#                 {etree.QName(w_ns, "ilvl"): str(level)},
-#             )
-
-#             etree.SubElement(
-#                 lvl, etree.QName(w_ns, "numFmt"), {etree.QName(w_ns, "val"): "bullet"}
-#             )
-#             etree.SubElement(
-#                 lvl, etree.QName(w_ns, "lvlText"), {etree.QName(w_ns, "val"): bullet}
-#             )
-
-#         # Append to numbering.xml
-#         root.append(abstract_num)
-#         print("✅ Created abstractNumId=9 with bullet formatting.")
-
-#     else:
-#         print("✅ abstractNumId=9 already exists.")
-
-#     # Step 2: Ensure numId=10 references abstractNumId=9
-#     num_element = root.find('.//w:num[@w:numId="10"]', namespaces=ns)
-
-#     if num_element is not None:
-#         abstract_num_id = num_element.find(".//w:abstractNumId", namespaces=ns)
-#         if abstract_num_id is not None:
-#             abstract_num_id.set(etree.QName(w_ns, "val"), "9")
-#             print("✅ Updated numId=10 to reference abstractNumId=9 (bullets).")
-#         else:
-#             print("⚠️ No <w:abstractNumId> found inside numId=10.")
-#     else:
-#         print("❌ numId=10 not found in numbering.xml.")
-
-#     # Convert XML back to string
-#     modified_numbering_xml = etree.tostring(
-#         root, pretty_print=True, xml_declaration=True, encoding="UTF-8"
-#     )
-
-#     # Step 3: Overwrite the .docx file with the modified numbering.xml
-#     with zipfile.ZipFile(docx_path, "r") as docx:
-#         with zipfile.ZipFile(temp_docx_path, "w") as modified_docx:
-#             for item in docx.infolist():
-#                 with docx.open(item.filename) as source:
-#                     if item.filename == "word/numbering.xml":
-#                         modified_docx.writestr(item.filename, modified_numbering_xml)
-#                     else:
-#                         modified_docx.writestr(item.filename, source.read())
-
-#     # Replace the original file with the modified one
-#     os.replace(temp_docx_path, docx_path)
-#     print(f"✅ Successfully updated {docx_path} in place.")
-
-
-# # Replace with the path to your .docx file
-# docx_path = "demo.docx"
-# ensure_bullet_list_in_numbering(docx_path)
