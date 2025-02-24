@@ -5,31 +5,78 @@ from docx.shared import Pt, RGBColor
 
 document = Document()
 
+# HEADING 1
+
 # Access the built-in Heading 1 style
 heading_1_style = document.styles["Heading 1"]
 
 # Modify font properties
-font = heading_1_style.font
+font_1 = heading_1_style.font
 
 # https://stackoverflow.com/questions/60921603/how-do-i-change-heading-font-face-and-size-in-python-docx
 rFonts = heading_1_style.element.rPr.rFonts
 rFonts.set(qn("w:asciiTheme"), "Franklin Gothic Demi Cond")
 
-font.name = "Franklin Gothic Demi Cond"
-font.size = Pt(28)
-font.color.rgb = RGBColor(24, 83, 148)
-font.bold = False
+font_1.name = "Franklin Gothic Demi Cond"
+font_1.size = Pt(28)
+font_1.color.rgb = RGBColor(24, 83, 148)
+font_1.bold = False
 
 # Modify paragraph properties
-paragraph_format = heading_1_style.paragraph_format
-paragraph_format.space_before = Pt(18)  # Space before
-paragraph_format.space_after = Pt(0)  # Space after
+heading_1_style.paragraph_format.space_before = Pt(18)  # Space before
+heading_1_style.paragraph_format.space_after = Pt(0)  # Space after
 
 # Add heading (Heading 1 style is applied automatically)
 
 document.add_heading("Step 1: Review the opportunity", level=1)
 
-p = document.add_paragraph("A plain paragraph having some ")
+# HEADING 2
+
+heading_2_style = document.styles["Heading 2"]
+heading_2_style.base_style = heading_1_style  # Inherit from Heading 1
+
+# Modify font properties
+font_2 = heading_2_style.font
+
+rFonts = heading_2_style.element.rPr.rFonts
+rFonts.set(qn("w:asciiTheme"), "Franklin Gothic Demi Cond")
+
+font_2.name = None
+font_2.size = Pt(24)
+font_2.color.rgb = None
+
+document.add_heading("Basic information", level=2)
+
+# BASIC INFORMATION
+
+normal_style = document.styles["Normal"]
+normal_style.font.name = "Calibri"
+normal_style.font.size = Pt(12)
+
+basic_information = [
+    {"key": "OpDiv", "value": "Administration for Community Living"},
+    {"key": "Agency", "value": "Administration on Disabilities"},
+    {"key": "Subagency", "value": "Office of Independent Living Programs"},
+    {
+        "key": "Opportunity Name",
+        "value": "Centers for Independent Living Competition—Kansas",
+    },
+    {"key": "Opportunity Number", "value": "HHS-2025-ACL-AOD-IL-0017"},
+    {"key": "Federal Assistance Listing", "value": "93.432"},
+    {"key": "Application deadline", "value": "June 16, 2025"},
+    {
+        "key": "Tagline",
+        "value": "Helping people in Kansas with significant disabilities to live independently.",
+    },
+]
+
+for bi in basic_information:
+    p = document.add_paragraph("{}: {}".format(bi["key"], bi["value"]))
+
+
+### SUMMARY
+
+
 p.add_run("bold").bold = True
 p.add_run(" and some ")
 p.add_run("italic.").italic = True
