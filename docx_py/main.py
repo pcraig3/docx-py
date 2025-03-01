@@ -257,6 +257,11 @@ def add_hyperlink(paragraph, url, text):
     # Create a new w:rPr element
     rPr = docx.oxml.shared.OxmlElement("w:rPr")
 
+    # Apply the "Hyperlink" character style
+    rStyle = docx.oxml.shared.OxmlElement("w:rStyle")
+    rStyle.set(docx.oxml.shared.qn("w:val"), "Hyperlink")
+    rPr.append(rStyle)
+
     # Join all the xml elements together add add the required text to the w:r element
     new_run.append(rPr)
     new_run.text = text
@@ -267,21 +272,20 @@ def add_hyperlink(paragraph, url, text):
     return hyperlink
 
 
-style_name = "CustomBoldStyle"
-char_style = document.styles.add_style(style_name, WD_STYLE_TYPE.CHARACTER)
-char_style.font.name = "Arial"
-char_style.font.size = Pt(14)
-char_style.font.bold = True
-char_style.font.color.rgb = RGBColor(255, 0, 0)  # Red text
-char_style.quick_style = True  # Make it appear in UI
+style_name = "Emphasis A"
+emphasis_style = document.styles.add_style(style_name, WD_STYLE_TYPE.PARAGRAPH)
 
+# Modify font properties
+emphasis_style.font.name = "Franklin Gothic Demi Cond"
+emphasis_style.font.bold = True
+emphasis_style.font.color.rgb = RGBColor(24, 83, 148)
+emphasis_style.quick_style = True  # Make it appear in UI
 
-p = document.add_paragraph("Hello! ")
-run = p.add_run("Have questions?")
-run.style = char_style  # Apply the custom character style
+p = document.add_paragraph("Have questions?")
+p.style = emphasis_style
 
 p = document.add_paragraph("See ")
-add_hyperlink(p, "http://www.google.com", "Contacts & Support")
+hyperlink = add_hyperlink(p, "http://www.google.com", "Contacts & Support")
 p.add_run("!!")
 
 
