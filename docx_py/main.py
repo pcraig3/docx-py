@@ -281,13 +281,106 @@ emphasis_style.font.bold = True
 emphasis_style.font.color.rgb = RGBColor(24, 83, 148)
 emphasis_style.quick_style = True  # Make it appear in UI
 
-p = document.add_paragraph("Have questions?")
+
+# Apply black border to the table
+def set_table_border(table):
+    tbl = table._element  # Get the XML element of the table
+    tblPr = tbl.find(qn("w:tblPr"))  # Find table properties
+    if tblPr is None:
+        tblPr = OxmlElement("w:tblPr")
+        tbl.append(tblPr)
+
+    tblBorders = OxmlElement("w:tblBorders")  # Define border properties
+    for border_name in [
+        "w:top",
+        "w:left",
+        "w:bottom",
+        "w:right",
+        "w:insideH",
+        "w:insideV",
+    ]:
+        border = OxmlElement(border_name)
+        border.set(qn("w:val"), "single")  # Single-line border
+        border.set(qn("w:sz"), "4")  # Border size (1px equivalent)
+        border.set(qn("w:space"), "0")  # No extra spacing
+        border.set(qn("w:color"), "000000")  # Black color
+        tblBorders.append(border)
+
+    tblPr.append(tblBorders)
+
+
+# CONTACTS AND SUPPORT
+table = document.add_table(rows=1, cols=1)
+set_table_border(table)
+cell = table.cell(0, 0)
+# Remove the default empty paragraph
+cell.paragraphs[0]._element.getparent().remove(cell.paragraphs[0]._element)
+
+p = cell.add_paragraph("Have questions?")
 p.style = emphasis_style
 
-p = document.add_paragraph("See ")
+p = cell.add_paragraph("See ")
 hyperlink = add_hyperlink(p, "http://www.google.com", "Contacts & Support")
-p.add_run("!!")
+p.add_run("!")
 
+document.add_paragraph("")
+
+# KEY FACTS
+
+# HEADING 2
+
+heading_3_style = document.styles["Heading 3"]
+heading_3_style.base_style = heading_2_style  # Inherit from Heading 1
+
+# Modify font properties
+font_3 = heading_3_style.font
+
+rFonts = heading_3_style.element.rPr.rFonts
+rFonts.set(qn("w:asciiTheme"), "Franklin Gothic Demi Cond")
+
+font_3.name = None
+font_3.size = Pt(18)
+font_3.color.rgb = None
+
+table = document.add_table(rows=1, cols=1)
+set_table_border(table)
+cell = table.cell(0, 0)
+# Remove the default empty paragraph
+cell.paragraphs[0]._element.getparent().remove(cell.paragraphs[0]._element)
+
+
+# Add Heading 3 for "Key Facts"
+heading = cell.add_paragraph("Key Facts")
+heading.style = document.styles["Heading 3"]
+
+# Define the key-value pairs
+key_values = [
+    ("Opportunity name", "Centers for Independent Living Competition – Kansas"),
+    ("Opportunity number", "HHS-2025-ACL-AOD-IL-0017"),
+    ("Announcement type", "New"),
+    ("Federal Assistance Listing", "93.432"),
+    (
+        "Statutory authority number",
+        "[29 U.S.C. Section 796f-1](https://www.govinfo.gov/content/pkg/USCODE-2022-title29/html/USCODE-2022-title29-chap16-subchapVII-partA-subpart3-sec796f-1.htm); Section 711 and Section 722 of the Rehabilitation Act of 1973, as amended",
+    ),
+]
+
+# Add each key-value pair to the cell
+for key, value in key_values:
+    p = cell.add_paragraph()
+    run = p.add_run(f"{key}: ")  # Add bold label
+    run.bold = True
+
+    # Check if it includes a hyperlink a hyperlink
+    if value.startswith("[") and "](" in value:
+        before_link, after_link = value.split("](", 1)
+        link_text = before_link[1:]  # Remove the starting '['
+        link_url, remaining_text = after_link.split(")", 1)
+
+        add_hyperlink(p, link_url, link_text)  # Add hyperlink
+        p.add_run(remaining_text)  # Add the remaining text
+    else:
+        p.add_run(value)  # Regular text
 
 # p.add_run("bold").bold = True
 # p.add_run(" and some ")
