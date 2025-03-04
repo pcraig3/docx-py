@@ -1,4 +1,5 @@
 import docx
+import re
 from docx import Document
 from docx.oxml import OxmlElement
 from docx.oxml.ns import nsdecls, qn
@@ -323,11 +324,9 @@ p = cell.add_paragraph("See ")
 hyperlink = add_hyperlink(p, "http://www.google.com", "Contacts & Support")
 p.add_run("!")
 
-document.add_paragraph("")
-
 # KEY FACTS
 
-# HEADING 2
+# HEADING 3
 
 heading_3_style = document.styles["Heading 3"]
 heading_3_style.base_style = heading_2_style  # Inherit from Heading 1
@@ -342,6 +341,7 @@ font_3.name = None
 font_3.size = Pt(18)
 font_3.color.rgb = None
 
+document.add_paragraph("")
 table = document.add_table(rows=1, cols=1)
 set_table_border(table)
 cell = table.cell(0, 0)
@@ -365,22 +365,149 @@ key_values = [
     ),
 ]
 
+
+def add_formatted_text_with_links(cell, key_values):
+    """
+    Adds key-value pairs to a table cell, properly handling hyperlinks embedded anywhere in the text.
+    """
+    for key, value in key_values:
+        p = cell.add_paragraph()
+        run = p.add_run(f"{key}: ")  # Add bold label
+        run.bold = True
+
+        # Regex to find Markdown-style hyperlinks in the text
+        pattern = r"\[([^\]]+)\]\(([^)]+)\)"
+
+        last_end = 0
+        for match in re.finditer(pattern, value):
+            # Add the text before the link
+            if match.start() > last_end:
+                p.add_run(value[last_end : match.start()])
+
+            link_text = match.group(1)
+            link_url = match.group(2)
+            add_hyperlink(p, link_url, link_text)  # Add hyperlink
+
+            last_end = match.end()
+
+        # Add any remaining text after the last link
+        if last_end < len(value):
+            p.add_run(value[last_end:])
+
+
+add_formatted_text_with_links(cell, key_values)
+
+
+# KEY DATES
+
+document.add_paragraph("")
+table = document.add_table(rows=1, cols=1)
+set_table_border(table)
+cell = table.cell(0, 0)
+# Remove the default empty paragraph
+cell.paragraphs[0]._element.getparent().remove(cell.paragraphs[0]._element)
+
+
+# Add Heading 3 for "Key Facts"
+heading = cell.add_paragraph("Key Dates")
+heading.style = document.styles["Heading 3"]
+
+key_values = [
+    ("Application submission deadline", "May 28, 2025"),
+    (
+        "Informational webinar",
+        "May 16, 2025. For information on this webinar, please ask Peter Nye at [peter.nye@acl.hhs.gov](mailto:peter.nye@acl.hhs.gov) or (202) 795-7606.",
+    ),
+    ("Expected award date", "September 1, 2025"),
+    ("Expected start date", "September 1, 2025"),
+]
+
 # Add each key-value pair to the cell
-for key, value in key_values:
-    p = cell.add_paragraph()
-    run = p.add_run(f"{key}: ")  # Add bold label
-    run.bold = True
+add_formatted_text_with_links(cell, key_values)
 
-    # Check if it includes a hyperlink a hyperlink
-    if value.startswith("[") and "](" in value:
-        before_link, after_link = value.split("](", 1)
-        link_text = before_link[1:]  # Remove the starting '['
-        link_url, remaining_text = after_link.split(")", 1)
+cell.add_paragraph(
+    "See other submissions for other time frames that may apply to this NOFO. "
+)
 
-        add_hyperlink(p, link_url, link_text)  # Add hyperlink
-        p.add_run(remaining_text)  # Add the remaining text
-    else:
-        p.add_run(value)  # Regular text
+# FUNDING DETAILS
+
+heading = document.add_paragraph("Key Dates")
+heading.style = document.styles["Heading 3"]
+
+document.add_paragraph("Type: Grant")
+document.add_paragraph(
+    "Expected total program funding over the performance period: $394,063"
+)
+document.add_paragraph("Expected awards: 4")
+document.add_paragraph(
+    "Total funding for all four awards in Kansas per budget period: $394,063"
+)
+document.add_paragraph(
+    "This funding will be distributed between 4 Part C CILs in Kansas according to the approved 2025–27 Kansas State Plan for Independent Living."
+)
+document.add_paragraph(
+    "CIL awards are funded annually with each award having a two-year period of performance.  For example, the first year of this award would have a performance period of September 1, 2025 to August 31, 2026. The next award would run from September 1, 2026 to August 31, 2027."
+)
+
+
+def add_bookmarked_heading(
+    document, heading_text, heading_id, heading_style="Heading 3"
+):
+    """
+    Adds a heading with an internal bookmark.
+    :param document: The Document object.
+    :param heading_text: The text of the heading.
+    :param heading_id: The unique ID for the bookmark.
+    """
+    paragraph = document.add_paragraph(heading_text, style=heading_style)
+
+    # Create bookmark start
+    bookmark_start = OxmlElement("w:bookmarkStart")
+    bookmark_start.set(docx.oxml.shared.qn("w:id"), "0")
+    bookmark_start.set(docx.oxml.shared.qn("w:name"), heading_id)
+
+    # Create bookmark end
+    bookmark_end = OxmlElement("w:bookmarkEnd")
+    bookmark_end.set(docx.oxml.shared.qn("w:id"), "0")
+
+    # Add bookmark elements around the heading
+    paragraph._p.insert(0, bookmark_start)  # Insert before the text
+    paragraph._p.append(bookmark_end)  # Insert after the text
+
+
+def add_internal_hyperlink(paragraph, anchor_name, text):
+    """
+    Adds an internal hyperlink to a paragraph pointing to a heading in the document.
+    :param paragraph: The paragraph to which the hyperlink is added.
+    :param anchor_name: The name of the internal bookmark.
+    :param text: The visible text of the hyperlink.
+    """
+    hyperlink = OxmlElement("w:hyperlink")
+    hyperlink.set(docx.oxml.shared.qn("w:anchor"), anchor_name)  # Internal reference
+    hyperlink.set(docx.oxml.shared.qn("w:history"), "1")  # Keep history
+
+    # Create a run for the hyperlink text
+    run = OxmlElement("w:r")
+    rPr = OxmlElement("w:rPr")
+    rStyle = OxmlElement("w:rStyle")
+    rStyle.set(docx.oxml.shared.qn("w:val"), "Hyperlink")  # Use Word's Hyperlink style
+    rPr.append(rStyle)
+    run.append(rPr)
+
+    # Add the actual text inside the hyperlink
+    text_element = OxmlElement("w:t")
+    text_element.text = text
+    run.append(text_element)
+    hyperlink.append(run)
+
+    paragraph._p.append(hyperlink)
+
+
+p = document.add_paragraph("Not a link. ")
+add_internal_hyperlink(p, "_heading_with_a_link", "Link to heading")
+p.add_run(". Also not a link.")
+
+add_bookmarked_heading(document, "Heading with a link", "_heading_with_a_link")
 
 # p.add_run("bold").bold = True
 # p.add_run(" and some ")
