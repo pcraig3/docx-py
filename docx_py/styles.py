@@ -1,14 +1,50 @@
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Optional
+
 from docx import Document
+from docx.document import Document as DocxDocument
 
 
-def print_heading1_properties(doc):
-    """Prints all properties of the 'Heading 1' style in the document."""
+# --- Path fix ONLY when run as a script ---
+if __name__ == "__main__" and __package__ is None:
+    # Add project root so absolute imports work
+    project_root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0, str(project_root))
 
+
+def load_document(filename: Optional[str] = None) -> DocxDocument:
+    """
+    Load a .docx document.
+
+    If filename is None, create a new document.
+    Otherwise load the file from the project root.
+    """
+    if not filename:
+        return Document()
+
+    path = Path(filename)
+
+    if not path.is_absolute():
+        project_root = Path(__file__).resolve().parents[1]
+        path = project_root / path
+
+    if not path.exists():
+        raise FileNotFoundError(f"Could not find .docx file at: {path}")
+
+    if path.suffix.lower() != ".docx":
+        raise ValueError(f"Expected a .docx file, got: {path.name}")
+
+    return Document(str(path))
+
+
+def print_document_style_properties(doc: DocxDocument) -> None:
     style = doc.styles["Heading 1"]
 
     print("=== Heading 1 Style Properties ===\n")
 
-    # Font properties
     font = style.font
     print(f"Font Name: {font.name}")
     print(f"Font Size: {font.size.pt if font.size else 'Default'} pt")
@@ -19,7 +55,6 @@ def print_heading1_properties(doc):
     print(f"Italic: {font.italic}")
     print(f"Underline: {font.underline}")
 
-    # Paragraph formatting properties
     paragraph_format = style.paragraph_format
     print("\n--- Paragraph Formatting ---")
     print(f"Alignment: {paragraph_format.alignment}")
@@ -29,24 +64,10 @@ def print_heading1_properties(doc):
     print(
         f"Space After: {paragraph_format.space_after.pt if paragraph_format.space_after else 'Default'} pt"
     )
-    print(
-        f"Line Spacing: {paragraph_format.line_spacing.pt if paragraph_format.line_spacing else 'Default'} pt"
-    )
-    print(
-        f"First Line Indent: {paragraph_format.first_line_indent.pt if paragraph_format.first_line_indent else 'Default'} pt"
-    )
-    print(
-        f"Left Indent: {paragraph_format.left_indent.pt if paragraph_format.left_indent else 'Default'} pt"
-    )
-    print(
-        f"Right Indent: {paragraph_format.right_indent.pt if paragraph_format.right_indent else 'Default'} pt"
-    )
     print(f"Keep with Next: {paragraph_format.keep_with_next}")
     print(f"Keep Lines Together: {paragraph_format.keep_together}")
 
-    # Style behavior properties
     print("\n--- Style Behavior ---")
-    print(f"Priority: {getattr(style, 'priority', 'Not Supported')}")
     print(f"Hidden: {style.hidden}")
     print(f"Quick Style: {style.quick_style}")
     print(
@@ -54,8 +75,16 @@ def print_heading1_properties(doc):
     )
 
 
-# Load a document (or create a new one)
-doc = Document()
+def main(argv: Optional[list[str]] = None) -> int:
+    import sys
 
-# Print properties of Heading 1 style
-print_heading1_properties(doc)
+    args = sys.argv[1:] if argv is None else argv
+    filename = args[0] if args else None
+
+    doc = load_document(filename)
+    print_document_style_properties(doc)
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
